@@ -158,9 +158,11 @@ war/
 ├── tools/
 │   ├── verify-ai.mjs             # 協議合規、Worker 隔離與迷霧零作弊審計 CLI
 │   └── arena.mjs                 # 無頭自動對戰與循環賽裁判 CLI
+├── docs/
+│   └── BENCHMARKS.md             # 舊版 v1 實證基準帳本與測試方法論歸檔
 ├── .github/workflows/pages.yml   # GitHub Pages 部署自動產生 ai/manifest.json（不改 main）
 ├── AI_PROTOCOL.md                # 自製 AI 演算法制式開發規範書（可於網頁規則頁直接下載）
-├── AGENTS.md                     # 專案開發憲法、硬性不變量與驗證清單
-├── PROGRESS.md                   # 版本里程碑、設計決策與 AI 基準測試帳本
+├── AGENTS.md                     # 雙 Agent 協作開發規範與本專案專屬設定
+├── PROGRESS.md                   # 動態檔案架構、專案進度與跨對話交接檔
 └── README.md                     # 本手冊
 ```
