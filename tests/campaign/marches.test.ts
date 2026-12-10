@@ -117,6 +117,22 @@ describe('道路迎頭遭遇戰', () => {
     expect(levels).toEqual(new Set(['warrior', 'general']));
   });
 
+  it('道路部隊出城後原據點同日被第三方佔領，存讀後退回己方領地', () => {
+    let s = start({ nodes: [node('A', 'blue'), node('B', 'blue'), node('X', 'red'), node('C', 'green')],
+      roads: [road('A', 'B'), road('A', 'X'), road('C', 'A')], factions: [faction('blue', 'A'), faction('red', 'X'), faction('green', 'C')],
+      troops: [troop('a', 'blue', 'A'), troop('x', 'red', 'X'), troop('c', 'green', 'C')] });
+    s = send(s, 'blue', 'A', ['X'], 'a');
+    s = send(s, 'red', 'X', ['A'], 'x');
+    s = send(s, 'green', 'C', ['A'], 'c');
+    const pending = reload(advance(s));
+    expect(pending.strongholds.A).toMatchObject({ ownerFactionId: 'green', garrisonUnitIds: ['c'] });
+    const b = pending.pendingBattles[0]!;
+    const done = value(engine.applyBattleOutcome(pending, b.id, atTurnLimit(b, ['a'], ['x'])));
+    expect(done.strongholds.B!.garrisonUnitIds).toEqual(['a']);
+    expect(done.units.a!.locationNodeId).toBe('B');
+    expect(reload(done)).toEqual(done);
+  });
+
   it('駐軍與行軍訂單在守方撤離時同步改寫', () => {
     const nodes = [node('A', 'blue'), node('X', 'red'), node('Y', 'red'), node('Z', 'red')];
     const roads = [road('A', 'X'), road('X', 'Y'), road('X', 'Z')];

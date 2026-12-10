@@ -69,15 +69,8 @@ export function finishDay(state: CampaignDraft): CampaignState {
     }
   }
   const ledger: DailyLedgerEntry[] = [];
-  const present = new Set([
-    ...Object.values(state.strongholds).map(n => n.ownerFactionId), ...Object.values(state.units).map(u => u.factionId)
-  ]);
   for (const faction of Object.values(state.factions)) {
     if (faction.eliminated) continue;
-    if (!present.has(faction.id)) {
-      state.factions[faction.id] = { ...faction, eliminated: true };
-      continue;
-    }
     const { industryIncome, funding } = dailyFunding(state, faction.id);
     const endingGold = faction.gold + industryIncome + funding.totalAid;
     state.factions[faction.id] = { ...faction, gold: endingGold };
@@ -89,14 +82,21 @@ export function finishDay(state: CampaignDraft): CampaignState {
   state.day++;
   state.diplomacy = state.diplomacy.map(r => r.status === 'war_declared' &&
     r.warStartsOnDay !== null && state.day >= r.warStartsOnDay ? { ...r, status: 'at_war' } : r);
+  const present = new Set([
+    ...Object.values(state.strongholds).map(n => n.ownerFactionId), ...Object.values(state.units).map(u => u.factionId)
+  ]);
+  for (const f of Object.values(state.factions)) {
+    if (!present.has(f.id) && !f.eliminated) state.factions[f.id] = { ...f, eliminated: true };
+  }
   const factions = Object.values(state.factions);
   const player = factions.find(f => f.isPlayer);
   const rivals = factions.filter(f => !f.isPlayer && !f.isNeutral && !f.eliminated);
   state.phase = 'planning';
   if (player && (player.eliminated || rivals.length === 0)) {
     state.phase = 'game_over';
-    state.winnerFactionId = player.eliminated
-      ? (rivals[0] ?? factions.find(f => !f.eliminated))?.id ?? null : player.id;
+    const capitalOwner = state.strongholds[player.capitalNodeId]?.ownerFactionId;
+    const victor = rivals.find(f => f.id === capitalOwner) ?? rivals[0] ?? factions.find(f => !f.eliminated);
+    state.winnerFactionId = player.eliminated ? victor?.id ?? null : player.id;
   }
   const { dayActivity: _settled, ...next } = state;
   return next;

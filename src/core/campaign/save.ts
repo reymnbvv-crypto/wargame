@@ -1,7 +1,8 @@
-import { TACTICAL_BOARD_LIMITS, type CampaignState, type PendingBattle, type Result } from '../../contracts/index.ts';
+import { BASE_TURN_LIMIT, TACTICAL_BOARD_LIMITS, type CampaignState, type PendingBattle, type Result } from '../../contracts/index.ts';
 import { FACILITY_DEFS, STRONGHOLD_DEFS } from '../../data/strongholds.ts';
 import { TERRAIN_DEFS } from '../../data/terrains.ts';
 import { RECRUITABLE_UNIT_TYPES } from '../../data/units.ts';
+import { computeFreeFlagCount } from '../tactical/index.ts';
 import { roadBetween, type CampaignSnapshot } from './state.ts';
 
 type Check = (value: unknown) => boolean;
@@ -50,7 +51,7 @@ const relation = shape({ factionA: id, factionB: id, status: oneOf('peace', 'war
 const snapshot = shape({ rosterUnitId: id, type: unitType, hp: positive, maxHp: positive });
 const battleSetup = shape({ battleId: id, seed, dimensions,
   map: list(list(shape({ terrain: oneOf(...Object.keys(TERRAIN_DEFS)), elev: integer(0, 1) }))),
-  combatWidth: positive, maxTurns: positive, deploymentZones: both(list(coord)),
+  combatWidth: positive, maxTurns: integer(BASE_TURN_LIMIT), deploymentZones: both(list(coord)),
   attackerFactionId: id, defenderFactionId: id, attackerPool: list(snapshot), defenderPool: list(snapshot),
   freeFlagCount: both(positive) });
 const battle = shape({ id, kind: oneOf('stronghold_assault', 'road_encounter'), day: positive,
@@ -85,7 +86,8 @@ function validBattle(state: CampaignState, battle: PendingBattle) {
     const factionId = attackers ? battle.attackerFactionId : battle.defenderFactionId;
     const zone = setup.deploymentZones[side];
     const zoneKeys = new Set(zone.map(p => p.y * width + p.x));
-    if (!ids.length || pool.length !== ids.length || new Set(pool.map(u => u.rosterUnitId)).size !== ids.length ||
+    if (setup.freeFlagCount[side] !== computeFreeFlagCount(setup.combatWidth) || !ids.length ||
+      pool.length !== ids.length || new Set(pool.map(u => u.rosterUnitId)).size !== ids.length ||
       zoneKeys.size !== zone.length || zone.length < 1 + setup.freeFlagCount[side] ||
       zone.some(p => p.x >= width || p.y >= height) || pool.some(u => {
         const current = state.units[u.rosterUnitId];

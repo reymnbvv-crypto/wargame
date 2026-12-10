@@ -61,12 +61,14 @@ function registerArrival(state: CampaignDraft, arrival: Arrival) {
   if (!canAttackFactionToday(state, arrival.factionId, target.ownerFactionId)) {
     const home = friendlyDestination(state, arrival.factionId, arrival.originId);
     for (const id of arrival.unitIds) station(state, id, home);
+    account(state, arrival.factionId).events.push(`${target.name}已易主，取消對和平勢力的進攻。`);
     return;
   }
   if (target.garrisonUnitIds.length === 0) {
     state.strongholds[target.id] = { ...target, ownerFactionId: arrival.factionId };
     for (const id of arrival.unitIds) station(state, id, target.id);
     account(state, arrival.factionId).events.push(`進駐空城${target.name}。`);
+    account(state, target.ownerFactionId).events.push(`${target.name}無駐軍，據點失守。`);
     return;
   }
   openBattle(state, {
@@ -113,6 +115,7 @@ function resolveRoadEncounters(state: CampaignDraft, orders: MarchOrder[]): Marc
 
 function reinforce(state: CampaignDraft, order: MarchOrder) {
   for (const id of order.unitIds) station(state, id, order.nextNodeId);
+  account(state, order.factionId).events.push(`${order.unitIds.length} 名部隊抵達${state.strongholds[order.nextNodeId]!.name}。`);
   if (!order.remainingRoute.length) return;
   const [nextNodeId, ...remainingRoute] = order.remainingRoute;
   const road = roadBetween(state, order.nextNodeId, nextNodeId!)!;

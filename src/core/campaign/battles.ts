@@ -82,7 +82,7 @@ export function applyBattleOutcome(
   if (defenderRetreatNodeId !== undefined && !battle.defenderRetreatOptions.includes(defenderRetreatNodeId)) {
     return { ok: false, error: '這不是合法的守方退路。' };
   }
-  if (!sides.every(side => validRoster(battle, outcome, side))) {
+  if (!['attacker', 'defender', 'draw'].includes(outcome.winner) || !sides.every(side => validRoster(battle, outcome, side))) {
     return { ok: false, error: '戰損、血量或旗手數與本場名冊不符。' };
   }
   const state = draftOf(input);
