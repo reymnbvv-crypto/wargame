@@ -18,7 +18,7 @@ function inAttackRange(
   if (dist === 1) return true;
   if (attacker.type !== 'spear' || dist !== 2 || (attacker.x !== target.x && attacker.y !== target.y)) return false;
   const mid = { x: (attacker.x + target.x) / 2, y: (attacker.y + target.y) / 2 };
-  return elev >= map[target.y]![target.x]!.elev && elev >= map[mid.y]![mid.x]!.elev &&
+  return elev >= map[target.y]![target.x]!.elev && map[mid.y]![mid.x]!.elev === 0 &&
     !units.some(u => onField(u) && u.side !== attacker.side && sameCell(u, mid));
 }
 

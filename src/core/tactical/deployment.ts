@@ -77,11 +77,12 @@ export function submitDeployment(
   const prefix = side === 'attacker' ? 'A' : 'D';
   const pool = poolFor(state.setup, side);
   const common = { side, alive: true, retreated: false };
-  const roster: TacticalUnit[] = plan.selectedUnitIds.map((id, index) => ({
-    ...pool.find(u => u.rosterUnitId === id)!,
-    ...position(plan.placements.find(p => p.rosterUnitId === id)!),
-    ...common, id: `${prefix}_U${index + 1}`, isFreeFlag: false
-  }));
+  const roster: TacticalUnit[] = plan.selectedUnitIds.map((rosterUnitId, index) => {
+    const { type, hp, maxHp } = pool.find(u => u.rosterUnitId === rosterUnitId)!;
+    const placement = plan.placements.find(p => p.rosterUnitId === rosterUnitId)!;
+    return { ...common, ...position(placement), rosterUnitId, type, hp, maxHp,
+      id: `${prefix}_U${index + 1}`, isFreeFlag: false };
+  });
   const flags: TacticalUnit[] = plan.flagPlacements.map(p => ({
     ...position(p), ...common, id: `${prefix}_F${p.slotIndex + 1}`, rosterUnitId: null,
     type: 'flag', hp: UNIT_DEFS.flag.maxHp, maxHp: UNIT_DEFS.flag.maxHp, isFreeFlag: true
@@ -91,6 +92,6 @@ export function submitDeployment(
     ...state, phase: ready ? 'battle' : 'deployment', turn: ready ? 1 : 0,
     deploymentSubmitted: { ...state.deploymentSubmitted, [side]: true },
     selectedRosterIds: { ...state.selectedRosterIds, [side]: [...plan.selectedUnitIds] },
-    units: [...state.units, ...roster, ...flags]
+    units: side === 'attacker' ? [...roster, ...flags, ...state.units] : [...state.units, ...roster, ...flags]
   } };
 }

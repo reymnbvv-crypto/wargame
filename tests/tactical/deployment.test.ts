@@ -61,6 +61,8 @@ describe('矩形戰場與布陣', () => {
     expect(e.submitDeployment(one, 'defender', s.defender).ok).toBe(false);
     expect(e.createFogObservation(one, 'attacker').visibleUnits).toEqual([]);
     const ready = value(e.submitDeployment(one, 'attacker', s.attacker));
+    const attackerFirst = value(e.submitDeployment(start, 'attacker', s.attacker));
+    expect(value(e.submitDeployment(attackerFirst, 'defender', s.defender))).toEqual(ready);
     expect(ready).toMatchObject({ phase: 'battle', turn: 1, activeSide: 'attacker' });
     expect(unit(ready, 'wounded')).toMatchObject({ hp: 3, maxHp: 12 });
     const flags = ready.units.filter(u => u.isFreeFlag);

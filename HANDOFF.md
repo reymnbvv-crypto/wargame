@@ -1,7 +1,7 @@
 # HANDOFF — 跨 Agent 任務交接單
 
 - **任務名稱**：Phase 2 — 戰術層無頭核心引擎（`src/core/tactical/`）與真實離線測試
-- **狀態**：`TODO` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
+- **狀態**：`READY_FOR_REVIEW` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
 - **建議分支**：`backend/tactical-core`（或使用工具預設工作分支，嚴禁操作 `main`）
 - **允許修改範圍**：`src/core/tactical/**`、`src/core/rng.ts`、`tests/tactical/**`、`HANDOFF.md`（嚴禁修改 `src/contracts/**`、`src/data/**`、`src/ui/**`、`src/render/**`、`.github/**`、`package.json` 與部署設定）
 - **必讀既有檔案（Context Files）**：
@@ -83,25 +83,46 @@
 ## 3. 驗收標準與必測項目（禁止跳過或對核心機制假 Mock）
 
 請於 `tests/tactical/` 撰寫完整真實 Vitest 測試並確保 `npm run typecheck && npm test` 全數通過：
-- [ ] **矩形尺寸與浮動回合／旗手配發**：驗證 `10×10`、`10×16`、`16×14`、`20×20` 皆可正常建局、移動與搜尋邊界不越界；驗證 `computeFloatingTurnLimit`（`10×10 = 120` 且隨尺寸上浮為偶數）與 `computeFreeFlagCount`（寬度 8 → 1、寬度 9 → 2）。
-- [ ] **布陣驗證（正向與失敗案例）**：超寬度選兵、重疊座標、落於部署區外、旗手數不足／重複槽位皆回傳 `{ ok: false }`；合法布陣後正確帶入殘血單位並切換至 `battle` 階段。
-- [ ] **水域規則完整驗證**：入水耗 2 MP、水中防禦 `-1`（與平地對照傷害驗證）、水面不阻斷低地 DDA 射線且無林地隱蔽、輕騎起終距 ≥3 停於水域時**不觸發**衝鋒。
-- [ ] **DDA 視野、樹林隱蔽與嚴格迷霧零作弊驗證**：平地不可見遠距高地但相鄰仰望可見、格角雙阻擋禁止穿縫、樹林距 ≤ 2.05 才現形；竄改未偵測敵軍位置／血量後，`createFogObservation` 輸出 100% 相同（零洩密）。
-- [ ] **ZoC、暗箭防洩密與迷霧伏擊**：重盾 ZoC 踏入即停、離開 +1 MP；步進撞隱藏敵停前一格並強制結束回合；步進踩入隱藏重盾 ZoC 停該格揭露重盾並正確觸發 `pendingPostMove`（可 `stand_attack` 或 `skip`）；未偵測弓手遠射時事件 `attackerPos` 為 `null`。
-- [ ] **多旗不疊加與部署區撤退完整流程**：
+- [x] **矩形尺寸與浮動回合／旗手配發**：驗證 `10×10`、`10×16`、`16×14`、`20×20` 皆可正常建局、移動與搜尋邊界不越界；驗證 `computeFloatingTurnLimit`（`10×10 = 120` 且隨尺寸上浮為偶數）與 `computeFreeFlagCount`（寬度 8 → 1、寬度 9 → 2）。
+- [x] **布陣驗證（正向與失敗案例）**：超寬度選兵、重疊座標、落於部署區外、旗手數不足／重複槽位皆回傳 `{ ok: false }`；合法布陣後正確帶入殘血單位並切換至 `battle` 階段。
+- [x] **水域規則完整驗證**：入水耗 2 MP、水中防禦 `-1`（與平地對照傷害驗證）、水面不阻斷低地 DDA 射線且無林地隱蔽、輕騎起終距 ≥3 停於水域時**不觸發**衝鋒。
+- [x] **DDA 視野、樹林隱蔽與嚴格迷霧零作弊驗證**：平地不可見遠距高地但相鄰仰望可見、格角雙阻擋禁止穿縫、樹林距 ≤ 2.05 才現形；竄改未偵測敵軍位置／血量後，`createFogObservation` 輸出 100% 相同（零洩密）。
+- [x] **ZoC、暗箭防洩密與迷霧伏擊**：重盾 ZoC 踏入即停、離開 +1 MP；步進撞隱藏敵停前一格並強制結束回合；步進踩入隱藏重盾 ZoC 停該格揭露重盾並正確觸發 `pendingPostMove`（可 `stand_attack` 或 `skip`）；未偵測弓手遠射時事件 `attackerPos` 為 `null`。
+- [x] **多旗不疊加與部署區撤退完整流程**：
   - 雙旗手同在曼距 1～2 內時光環僅 `+1/+1`（不可變 `+2/+2`）；
   - 旗手不在部署區時，`canUnitRetreat` 與 `validateAction(retreat)` 皆拒絕撤退；
   - 旗手站在部署區時，部署區內非旗手可合法撤退（免費旗手本身不可 `retreat`）；
   - 該側最後一名非旗手撤離、僅剩免費旗手時，立刻觸發 `reason: 'retreat'` 終局；
   - 擊殺免費旗手不導致立即判負，但正確累積 `fallenFreeFlags` 並封鎖對應撤退條件。
-- [ ] **滿浮動回合上限決算與永久戰損分類**：驗證 `turn_limit_hp`、`turn_limit_hills`、`turn_limit_draw` 三種分支，確認勝方留在 `survivingRosterUnits`、敗方存活非旗手自動移入 `retreatedRosterUnits`、未上場兵力保留於 `reserveRosterUnits`、陣亡非旗手進 `fallenRosterUnitIds` 且免費旗手不混入名冊陣列。
+- [x] **滿浮動回合上限決算與永久戰損分類**：驗證 `turn_limit_hp`、`turn_limit_hills`、`turn_limit_draw` 三種分支，確認勝方留在 `survivingRosterUnits`、敗方存活非旗手自動移入 `retreatedRosterUnits`、未上場兵力保留於 `reserveRosterUnits`、陣亡非旗手進 `fallenRosterUnitIds` 且免費旗手不混入名冊陣列。
 
 ---
 ## 4. 實作回報（由角色 B 完工或卡關時填寫）
-- **變更檔案清單**：
-- **新增環境變數（須同步更新 `.env.example`）**：無
-- **測試執行指令與原始結果摘要**：
-- **規格偏離／卡關說明／需前端配合事項**：
+
+分支為 `backend/tactical-core`，起點為 `47a608b`。
+
+| 變更檔案 | 內容 |
+| --- | --- |
+| `src/core/rng.ts` | 可重播的獨立種子亂數序列 |
+| `src/core/tactical/{index,board,deployment}.ts` | 戰術 API、棋盤座標、選兵與布陣 |
+| `src/core/tactical/{vision,movement,combat,actions,outcome}.ts` | 雙方視野與事件遮蔽、逐格移動、攻防、回合流轉、撤離與戰損名冊 |
+| `tests/tactical/fixtures.ts` | 經正式 API 選兵、布陣及建立測試戰場 |
+| `tests/tactical/` 下的 `deployment`、`vision`、`movement`、`combat`、`outcome`、`replay` 六個 `.test.ts` 檔 | 規則驗收、雙向迷霧測試，以及凍結狀態後的整局重播 |
+| `HANDOFF.md` | 驗收勾選與本次回報 |
+
+**驗證結果**
+
+| 指令 | 終端機結果摘要 |
+| --- | --- |
+| `npm run typecheck && npm test` | `tsc --noEmit` 通過。Vitest 5.1.2 輸出 `Test Files  7 passed (7)`、`Tests  72 passed (72)`，其中 67 項為本次戰術測試。 |
+| `npm run build` | Vite 8.4.2 輸出 `✓ 27 modules transformed.`、`✓ built in 340ms`，產出 `dist/index.html`。 |
+
+實測涵蓋兩方迷霧外棋子的位置與血量竄改、暗箭在讀檔及重新偵測後的遮蔽、伏擊後的追擊與換邊，以及 10×10 的第 120 手和 20×20 的第 200 手決算。建置與測試沿用既有鎖定套件，新增環境變數為零。
+
+**前端串接**
+
+- 由 `src/core/tactical/index.ts` 取得 `tacticalEngine` 或各具名函式。`computeReachable` 的鍵為 `"x,y"`，每條 `path` 含起點與終點，可直接交給 `applyAction`。
+- 玩家與 AI 使用 `createFogObservation(state, side)`，播放當手動畫時使用 `eventsBySide[side]`。存讀檔保留完整引擎狀態，就能保留各方在事件發生時的視野紀錄。
 
 ---
 ## 5. 審查與返工意見（Review Feedback，由角色 A 退件時追加）
