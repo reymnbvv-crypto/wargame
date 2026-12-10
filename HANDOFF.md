@@ -1,7 +1,7 @@
 # HANDOFF — 跨 Agent 任務交接單
 
 - **任務名稱**：Phase 2 — 戰術層無頭核心引擎（`src/core/tactical/`）與真實離線測試
-- **狀態**：`TODO` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
+- **狀態**：`READY_FOR_REVIEW` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
 - **建議分支**：`backend/tactical-core`（或使用工具預設工作分支，嚴禁操作 `main`）
 - **允許修改範圍**：`src/core/tactical/**`、`src/core/rng.ts`、`tests/tactical/**`、`HANDOFF.md`（嚴禁修改 `src/contracts/**`、`src/data/**`、`src/ui/**`、`src/render/**`、`.github/**`、`package.json` 與部署設定）
 - **必讀既有檔案（Context Files）**：
@@ -83,26 +83,79 @@
 ## 3. 驗收標準與必測項目（禁止跳過或對核心機制假 Mock）
 
 請於 `tests/tactical/` 撰寫完整真實 Vitest 測試並確保 `npm run typecheck && npm test` 全數通過：
-- [ ] **矩形尺寸與浮動回合／旗手配發**：驗證 `10×10`、`10×16`、`16×14`、`20×20` 皆可正常建局、移動與搜尋邊界不越界；驗證 `computeFloatingTurnLimit`（`10×10 = 120` 且隨尺寸上浮為偶數）與 `computeFreeFlagCount`（寬度 8 → 1、寬度 9 → 2）。
-- [ ] **布陣驗證（正向與失敗案例）**：超寬度選兵、重疊座標、落於部署區外、旗手數不足／重複槽位皆回傳 `{ ok: false }`；合法布陣後正確帶入殘血單位並切換至 `battle` 階段。
-- [ ] **水域規則完整驗證**：入水耗 2 MP、水中防禦 `-1`（與平地對照傷害驗證）、水面不阻斷低地 DDA 射線且無林地隱蔽、輕騎起終距 ≥3 停於水域時**不觸發**衝鋒。
-- [ ] **DDA 視野、樹林隱蔽與嚴格迷霧零作弊驗證**：平地不可見遠距高地但相鄰仰望可見、格角雙阻擋禁止穿縫、樹林距 ≤ 2.05 才現形；竄改未偵測敵軍位置／血量後，`createFogObservation` 輸出 100% 相同（零洩密）。
-- [ ] **ZoC、暗箭防洩密與迷霧伏擊**：重盾 ZoC 踏入即停、離開 +1 MP；步進撞隱藏敵停前一格並強制結束回合；步進踩入隱藏重盾 ZoC 停該格揭露重盾並正確觸發 `pendingPostMove`（可 `stand_attack` 或 `skip`）；未偵測弓手遠射時事件 `attackerPos` 為 `null`。
-- [ ] **多旗不疊加與部署區撤退完整流程**：
+- [x] **矩形尺寸與浮動回合／旗手配發**：驗證 `10×10`、`10×16`、`16×14`、`20×20` 皆可正常建局、移動與搜尋邊界不越界；驗證 `computeFloatingTurnLimit`（`10×10 = 120` 且隨尺寸上浮為偶數）與 `computeFreeFlagCount`（寬度 8 → 1、寬度 9 → 2）。
+- [x] **布陣驗證（正向與失敗案例）**：超寬度選兵、重疊座標、落於部署區外、旗手數不足／重複槽位皆回傳 `{ ok: false }`；合法布陣後正確帶入殘血單位並切換至 `battle` 階段。
+- [x] **水域規則完整驗證**：入水耗 2 MP、水中防禦 `-1`（與平地對照傷害驗證）、水面不阻斷低地 DDA 射線且無林地隱蔽、輕騎起終距 ≥3 停於水域時**不觸發**衝鋒。
+- [x] **DDA 視野、樹林隱蔽與嚴格迷霧零作弊驗證**：平地不可見遠距高地但相鄰仰望可見、格角雙阻擋禁止穿縫、樹林距 ≤ 2.05 才現形；竄改未偵測敵軍位置／血量後，`createFogObservation` 輸出 100% 相同（零洩密）。
+- [x] **ZoC、暗箭防洩密與迷霧伏擊**：重盾 ZoC 踏入即停、離開 +1 MP；步進撞隱藏敵停前一格並強制結束回合；步進踩入隱藏重盾 ZoC 停該格揭露重盾並正確觸發 `pendingPostMove`（可 `stand_attack` 或 `skip`）；未偵測弓手遠射時事件 `attackerPos` 為 `null`。
+- [x] **多旗不疊加與部署區撤退完整流程**：
   - 雙旗手同在曼距 1～2 內時光環僅 `+1/+1`（不可變 `+2/+2`）；
   - 旗手不在部署區時，`canUnitRetreat` 與 `validateAction(retreat)` 皆拒絕撤退；
   - 旗手站在部署區時，部署區內非旗手可合法撤退（免費旗手本身不可 `retreat`）；
   - 該側最後一名非旗手撤離、僅剩免費旗手時，立刻觸發 `reason: 'retreat'` 終局；
   - 擊殺免費旗手不導致立即判負，但正確累積 `fallenFreeFlags` 並封鎖對應撤退條件。
-- [ ] **滿浮動回合上限決算與永久戰損分類**：驗證 `turn_limit_hp`、`turn_limit_hills`、`turn_limit_draw` 三種分支，確認勝方留在 `survivingRosterUnits`、敗方存活非旗手自動移入 `retreatedRosterUnits`、未上場兵力保留於 `reserveRosterUnits`、陣亡非旗手進 `fallenRosterUnitIds` 且免費旗手不混入名冊陣列。
+- [x] **滿浮動回合上限決算與永久戰損分類**：驗證 `turn_limit_hp`、`turn_limit_hills`、`turn_limit_draw` 三種分支，確認勝方留在 `survivingRosterUnits`、敗方存活非旗手自動移入 `retreatedRosterUnits`、未上場兵力保留於 `reserveRosterUnits`、陣亡非旗手進 `fallenRosterUnitIds` 且免費旗手不混入名冊陣列。
 
 ---
 ## 4. 實作回報（由角色 B 完工或卡關時填寫）
-- **變更檔案清單**：
-- **新增環境變數（須同步更新 `.env.example`）**：無
-- **測試執行指令與原始結果摘要**：
-- **規格偏離／卡關說明／需前端配合事項**：
+
+分支為 `backend/tactical-core`，起點為 `47a608b`。
+
+| 變更檔案 | 內容 |
+| --- | --- |
+| `src/core/rng.ts` | 可重播的獨立種子亂數序列 |
+| `src/core/tactical/{index,board,deployment}.ts` | 戰術 API、棋盤座標、選兵與布陣 |
+| `src/core/tactical/{vision,movement,combat,actions,outcome}.ts` | 雙方視野與事件遮蔽、逐格移動、攻防、回合流轉、撤離與戰損名冊 |
+| `tests/tactical/fixtures.ts` | 經正式 API 選兵、布陣及建立測試戰場 |
+| `tests/tactical/` 下的 `deployment`、`vision`、`movement`、`combat`、`outcome`、`replay` 六個 `.test.ts` 檔 | 規則驗收、雙向迷霧測試，以及凍結狀態後的整局重播 |
+| `HANDOFF.md` | 驗收勾選與本次回報 |
+
+**首次交付驗證結果**
+
+| 指令 | 終端機結果摘要 |
+| --- | --- |
+| `npm run typecheck && npm test` | `tsc --noEmit` 通過。Vitest 5.1.2 輸出 `Test Files  7 passed (7)`、`Tests  72 passed (72)`，其中 67 項為本次戰術測試。 |
+| `npm run build` | Vite 8.4.2 輸出 `✓ 27 modules transformed.`、`✓ built in 340ms`，產出 `dist/index.html`。 |
+
+實測涵蓋兩方迷霧外棋子的位置與血量竄改、暗箭在讀檔及重新偵測後的遮蔽、伏擊後的追擊與換邊，以及 10×10 的第 120 手和 20×20 的第 200 手決算。建置與測試沿用既有鎖定套件，新增環境變數為零。
+
+**前端串接**
+
+- 由 `src/core/tactical/index.ts` 取得 `tacticalEngine` 或各具名函式。`computeReachable` 的鍵為 `"x,y"`，每條 `path` 含起點與終點，可直接交給 `applyAction`。
+- 玩家與 AI 使用 `createFogObservation(state, side)`，播放當手動畫時使用 `eventsBySide[side]`。存讀檔保留完整引擎狀態，就能保留各方在事件發生時的視野紀錄。
+
+### Round 1 返工回報
+
+`src/core/tactical/vision.ts` 的 `recentEvents` 現在直接複製該方在事件發生時看見的紀錄。敵軍陣亡、撤離或離開視野後，戰報仍保留當時看見的單位與位置。暗箭在讀檔及日後探明射手位置後仍會隱去射手身分與座標。
+
+`tests/tactical/vision.test.ts` 新增四個實際對局案例，涵蓋常規單位陣亡、免費旗手倒下、目擊敵軍撤離，以及騎兵交戰後退入迷霧。既有暗箭測試也驗證了舊快照缺少雙方目擊紀錄時的遮蔽行為。
+
+| 驗證 | 終端機結果摘要 |
+| --- | --- |
+| 修正前執行 `npm test -- tests/tactical/vision.test.ts` | `Tests  4 failed \| 7 passed (11)`，四個新案例皆重現戰報遺失或改寫。 |
+| 修正後執行 `npm run typecheck && npm test && npm run build` | `tsc --noEmit` 通過。Vitest 輸出 `Test Files  7 passed (7)`、`Tests  76 passed (76)`。Vite 輸出 `✓ 27 modules transformed.`、`✓ built in 417ms`。 |
 
 ---
 ## 5. 審查與返工意見（Review Feedback，由角色 A 退件時追加）
-<!-- 範例：### Round 1 — 列出具體檔案、行號與須修正項目 -->
+
+### Round 1 — 修正 `createFogObservation` 重複過濾已目擊歷史事件導致擊殺與撤離紀錄消失
+
+整體實作範圍嚴格遵守目錄邊界、型別契約吻合且現有 67 項戰術測試品質極佳，但實測發現 1 項影響前端戰報與後續 Phase 4 迷霧 AI 信念更新的實質缺陷，須定點修正：
+
+1. **問題位置：`src/core/tactical/vision.ts` 第 173 行（`createFogObservation`）**
+   - 現行寫法：
+     `recentEvents: filtered(history(state, side), witness(state, side, vision, false))`
+   - **根因**：`recordEvents` 在事件發生的當下已經以事件前後視野（`from || to`）嚴格完成防洩密過濾並保存於 `witnessedEvents[side]`；但 `createFogObservation` 又拿**當前最新回合**的 `vision`（僅含「目前仍存活且仍在場上」的 `detectedEnemyIds`）把整段 `history(state, side)` 再過濾一次。
+   - **實測複現結果**：
+     - 攻方在明視下擊殺守方免費旗手後：`eventsBySide.attacker` 正確回傳 `['combat', 'flag_fallen']`，但緊接著呼叫 `createFogObservation(kill.state, 'attacker').recentEvents` 卻只剩 `['skipped']`（`combat` 與 `flag_fallen` 因目標已陣亡不在 `detectedEnemyIds` 而被全數抹除）。
+     - 攻方在明視下擊殺守方常規單位後：`eventsBySide.attacker` 為 `['combat']`，但 `createFogObservation(kill2.state, 'attacker').recentEvents` 直接變成 `[]`。
+     - 同理，目擊敵方自部署區撤離（`unit_retreated`）或先前目擊的交戰／伏擊事件在敵軍後續脫離視野後，也會被錯誤洗掉或篡改歷史。
+   - **修正方向**：
+     - `history(state, side)` 於 `state.witnessedEvents` 存在時，已依事件發生當下視野嚴格脫敏（暗箭亦已永久遮蔽為 `attackerId: null, attackerPos: null`），於 `createFogObservation` 中應直接回傳 `[...history(state, side)]`（無須再以當前 `vision` 二次過濾）；且當 `state.witnessedEvents` 缺失（手造無事件視野紀錄的裸快照）時，`history` 的 fallback（僅保留涉及己方單位與 `skipped` 之事件）本身亦已保證不洩漏隱藏敵軍資訊。
+2. **補齊真實回歸測試（`tests/tactical/vision.test.ts`）**
+   - 驗證攻方在明視下擊殺守方常規單位後，`createFogObservation(afterKill, 'attacker').recentEvents` 保留該筆 `combat`（`targetDefeated: true`）事件。
+   - 驗證攻方在明視下擊殺守方免費旗手後，`createFogObservation(afterKill, 'attacker').recentEvents` 同時保留 `combat` 與 `flag_fallen` 事件。
+   - 驗證一方目擊敵軍從部署區撤離後，`createFogObservation(afterRetreat, observerSide).recentEvents` 保留 `unit_retreated` 事件；以及先前目擊的敵軍交戰事件在敵軍下一回合退入迷霧後，仍保留於 `recentEvents` 且不影響既有雙向迷霧篡改零作弊測試。
+3. **驗證與交付**
+   - 保留其餘所有正常邏輯不動，重跑 `npm run typecheck && npm test && npm run build` 全數通過後更新第 4 節實作回報、將狀態改回 `READY_FOR_REVIEW` 並推送 `backend/tactical-core`。
+
