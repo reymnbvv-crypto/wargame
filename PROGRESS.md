@@ -37,14 +37,14 @@
 
 ## 3. 進行中與待辦事項（Next Steps）
 
-- [ ] **Phase 3（前端銜接 — 角色 A）**：建立**可縮放平移之網狀 SVG 大地圖**與 React 互動面板（駐軍派遣與改道、據點升級改建與徵兵、經濟金援日報、宣戰面板、戰前簡報與棄守撤退、每日 `localStorage` 自動存檔與 JSON 匯出／匯入），完整串通「大地圖 ⇄ 戰術戰場」主循環。
-- [ ] **Phase 4（待開立 `HANDOFF.md` 派單角色 B）**：實作 `src/ai/` 多檔通用戰術 AI（戰士～元帥＋勢力人才權重＋撤退意識）與大地圖戰略 AI 及零作弊評測 → 合併後角色 A 以 Vite ES Module Worker 串接。
+- [ ] **Phase 4（進行中 — 已派單角色 B）**：由角色 B 輸入 `後端開工` 依 [`HANDOFF.md`](./HANDOFF.md) 實作 `src/ai/` 多檔通用戰術 AI（戰士～元帥＋勢力人才權重＋撤退意識）、大地圖戰略 AI、`tests/ai/` 零作弊與強度驗證及 `tools/ai-arena.ts` CLI 評測工具。
+- [ ] **Phase 3＋4（前端整合 — 角色 A）**：待 Phase 4 合併後，一併建置**可縮放平移之網狀 SVG 大地圖**、完整 React 內政／宣戰／派遣／金援日報／戰前簡報面板、每日 `localStorage` 自動存檔與 JSON 匯出／匯入，並透過 `src/workers/` Vite ES Module Worker 串接雙層通用 AI，完整打通「大地圖 ⇄ 戰術戰場」主循環。
 - [ ] **Phase 5（角色 A）**：移植支援動態矩形與水域的 2.5D 高清微縮沙盤（沿用 `public/assets/hd25d/` PNG），驗收收尾並刪除 [`PLAN_REFACTOR.md`](./PLAN_REFACTOR.md)。
 
 ---
 
 ## 4. 活躍文件導航
 
-- **`HANDOFF.md` 狀態**：`IDLE`（[`HANDOFF.md`](./HANDOFF.md) — Phase 3 大戰略核心已合併，待進入 Phase 4 時重新派單）。
+- **`HANDOFF.md` 狀態**：`TODO`（[`HANDOFF.md`](./HANDOFF.md) — Phase 4 雙層多檔通用型戰術與戰略 AI，已就緒，可切至角色 B 輸入 `後端開工`）。
 - **執行中臨時規劃檔**：[`PLAN_REFACTOR.md`](./PLAN_REFACTOR.md)（《迷霧陣線》雙層大戰略佔地重構總藍圖，Phase 1～5 完工後刪除）。
 - **歷史參考歸檔**：[`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md)（舊版 v1 實證基準數據與未來 AI 評測方法論參考）。
