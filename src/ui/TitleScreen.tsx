@@ -248,7 +248,7 @@ export function TitleScreen({
               onClick={onOpenSandbox}
               className="flex w-full items-center justify-between rounded-xl border border-slate-700/80 bg-slate-900/75 px-4 py-3 text-left text-sm font-semibold text-slate-200 transition hover:border-amber-400/60 hover:text-amber-100"
             >
-              <span>單局戰術沙盒（2D 可拖曳縮放）</span>
+              <span>單局戰術沙盒（2.5D 高清／2D 切換）</span>
               <span className="text-xs font-normal text-slate-400">自選三檔 AI / 熱座</span>
             </button>
           </div>

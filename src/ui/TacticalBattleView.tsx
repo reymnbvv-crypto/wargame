@@ -32,6 +32,16 @@ import {
   type ViewportSize
 } from '../render/board2d.ts';
 import {
+  createFitCamera25D,
+  panCamera25D,
+  renderBoard25D,
+  rotateCamera25D,
+  screenToCell25D,
+  zoomCamera25DAt,
+  type Board25DCamera
+} from '../render/board25d.ts';
+import { hd25dAssets } from '../render/board25dAssets.ts';
+import {
   AI_BUDGET_PRESET_LABELS,
   getTacticalTimeBudgetMs,
   type AiBudgetPreset
@@ -39,6 +49,19 @@ import {
 import { sharedAiClient, useThinkingSeconds } from '../workers/aiClient.ts';
 
 export type PerspectiveMode = 'active' | 'attacker' | 'defender' | 'omniscient';
+export type BoardViewMode = '25d' | '2d';
+
+const BOARD_VIEW_STORAGE_KEY = 'fog_frontline_board_view_v2';
+
+function loadPreferredBoardView(): BoardViewMode {
+  try {
+    const saved = window.localStorage.getItem(BOARD_VIEW_STORAGE_KEY);
+    if (saved === '2d' || saved === '25d') return saved;
+  } catch {
+    // 忽略儲存受限環境
+  }
+  return '25d';
+}
 
 export interface TacticalSideDescriptor {
   readonly factionId: string;
@@ -266,7 +289,9 @@ export function TacticalBattleView({
   const [showGridCoords, setShowGridCoords] = useState<boolean>(true);
   const [statusNotice, setStatusNotice] = useState<string>('');
 
-  // 畫布與鏡頭狀態
+  // 畫布與雙鏡頭狀態（2.5D 高清圖 ↔ 2D 戰術圖即時切換，保留戰局與互動狀態）
+  const [boardViewMode, setBoardViewMode] = useState<BoardViewMode>(loadPreferredBoardView);
+  const [assetTick, setAssetTick] = useState(0);
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>({ width: 760, height: 560 });
@@ -276,15 +301,43 @@ export function TacticalBattleView({
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
 
+  const [camera25d, setCamera25d] = useState<Board25DCamera>(() => createFitCamera25D(0));
+  const camera25dRef = useRef(camera25d);
+  camera25dRef.current = camera25d;
+
+  const handleSetBoardViewMode = useCallback((next: BoardViewMode) => {
+    setBoardViewMode(next);
+    try {
+      window.localStorage.setItem(BOARD_VIEW_STORAGE_KEY, next);
+    } catch {
+      // 忽略受限儲存
+    }
+  }, []);
+
+  useEffect(() => {
+    hd25dAssets.preload();
+    return hd25dAssets.subscribe(() => setAssetTick((t) => t + 1));
+  }, []);
+
   const dragRef = useRef<{
     active: boolean;
     button: number;
+    rotateMode: boolean;
     startX: number;
     startY: number;
     lastX: number;
     lastY: number;
     moved: boolean;
-  }>({ active: false, button: -1, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false });
+  }>({
+    active: false,
+    button: -1,
+    rotateMode: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    moved: false
+  });
   const pinchRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
 
@@ -484,6 +537,7 @@ export function TacticalBattleView({
   const resetCameraToFit = useCallback(
     (dims = battleState.setup.dimensions, vp = viewport) => {
       setCamera(createFitCamera(dims, vp));
+      setCamera25d(createFitCamera25D(0));
     },
     [battleState.setup.dimensions, viewport]
   );
@@ -493,8 +547,8 @@ export function TacticalBattleView({
     if (!el) return;
     const measure = () => {
       const rect = el.getBoundingClientRect();
-      const nextW = Math.max(320, Math.floor(rect.width));
-      const nextH = Math.max(380, Math.floor(rect.height));
+      const nextW = Math.max(300, Math.floor(rect.width));
+      const nextH = Math.max(260, Math.floor(rect.height));
       setViewport((prev) =>
         prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
       );
@@ -507,6 +561,7 @@ export function TacticalBattleView({
 
   useEffect(() => {
     setCamera(createFitCamera(battleState.setup.dimensions, viewport));
+    setCamera25d(createFitCamera25D(0));
   }, [battleState.setup.battleId, viewport.width, viewport.height]);
 
   useEffect(() => {
@@ -514,6 +569,10 @@ export function TacticalBattleView({
       if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement) return;
       if (ev.key === 'r' || ev.key === 'R') {
         resetCameraToFit();
+      } else if (boardViewMode === '25d' && (ev.key === 'q' || ev.key === 'Q')) {
+        setCamera25d((prev) => rotateCamera25D(prev, -Math.PI / 4, viewport));
+      } else if (boardViewMode === '25d' && (ev.key === 'e' || ev.key === 'E')) {
+        setCamera25d((prev) => rotateCamera25D(prev, Math.PI / 4, viewport));
       } else if (ev.key === 'Escape') {
         setStagedMove(null);
         if (!activeObservation?.pendingPostMove) setSelectedUnitId(null);
@@ -521,7 +580,7 @@ export function TacticalBattleView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [resetCameraToFit, activeObservation?.pendingPostMove]);
+  }, [resetCameraToFit, boardViewMode, viewport, activeObservation?.pendingPostMove]);
 
   const deployTokens: readonly DeployToken[] = useMemo(() => {
     if (!humanDeploymentSide) return [];
@@ -990,6 +1049,23 @@ export function TacticalBattleView({
     animationTimeMs: 0
   };
 
+  const pickCellAt = useCallback(
+    (localX: number, localY: number): GridCoord | null => {
+      if (boardViewMode === '25d') {
+        return screenToCell25D(
+          localX,
+          localY,
+          battleState.setup.map,
+          battleState.setup.dimensions,
+          viewport,
+          camera25dRef.current
+        );
+      }
+      return screenToCell(localX, localY, cameraRef.current, battleState.setup.dimensions);
+    },
+    [boardViewMode, battleState.setup.map, battleState.setup.dimensions, viewport]
+  );
+
   useEffect(() => {
     let rafId = 0;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1007,10 +1083,15 @@ export function TacticalBattleView({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          renderBoard2D(ctx, cameraRef.current, viewport, {
+          const timedScene = {
             ...scene,
             animationTimeMs: reducedMotion ? 0 : now
-          });
+          };
+          if (boardViewMode === '25d') {
+            renderBoard25D(ctx, camera25dRef.current, viewport, timedScene);
+          } else {
+            renderBoard2D(ctx, cameraRef.current, viewport, timedScene);
+          }
         }
       }
       if (!reducedMotion) {
@@ -1020,8 +1101,11 @@ export function TacticalBattleView({
     rafId = window.requestAnimationFrame(drawFrame);
     return () => window.cancelAnimationFrame(rafId);
   }, [
+    boardViewMode,
+    assetTick,
     viewport,
     camera,
+    camera25d,
     battleState,
     effectivePerspective,
     selectedUnitId,
@@ -1038,20 +1122,19 @@ export function TacticalBattleView({
       ev.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const factor = Math.exp(-ev.deltaY * 0.0014);
-      setCamera((prev) =>
-        zoomCameraAt(
-          prev,
-          prev.zoom * factor,
-          ev.clientX - rect.left,
-          ev.clientY - rect.top,
-          battleState.setup.dimensions,
-          viewport
-        )
-      );
+      const ax = ev.clientX - rect.left;
+      const ay = ev.clientY - rect.top;
+      if (boardViewMode === '25d') {
+        setCamera25d((prev) => zoomCamera25DAt(prev, prev.zoom * factor, ax, ay, viewport));
+      } else {
+        setCamera((prev) =>
+          zoomCameraAt(prev, prev.zoom * factor, ax, ay, battleState.setup.dimensions, viewport)
+        );
+      }
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [battleState.setup.dimensions, viewport]);
+  }, [boardViewMode, battleState.setup.dimensions, viewport]);
 
   const handleMouseDown = (ev: React.MouseEvent<HTMLCanvasElement>) => {
     if (ev.button === 2 || ev.button === 1) {
@@ -1059,6 +1142,7 @@ export function TacticalBattleView({
       dragRef.current = {
         active: true,
         button: ev.button,
+        rotateMode: boardViewMode === '25d' && ev.shiftKey,
         startX: ev.clientX,
         startY: ev.clientY,
         lastX: ev.clientX,
@@ -1081,15 +1165,18 @@ export function TacticalBattleView({
       if (Math.hypot(ev.clientX - dragRef.current.startX, ev.clientY - dragRef.current.startY) > 4) {
         dragRef.current.moved = true;
       }
-      setCamera((prev) => panCamera(prev, dx, dy, battleState.setup.dimensions, viewport));
+      if (boardViewMode === '25d') {
+        if (dragRef.current.rotateMode) {
+          setCamera25d((prev) => rotateCamera25D(prev, dx * 0.0085, viewport));
+        } else {
+          setCamera25d((prev) => panCamera25D(prev, dx, dy, viewport));
+        }
+      } else {
+        setCamera((prev) => panCamera(prev, dx, dy, battleState.setup.dimensions, viewport));
+      }
       return;
     }
-    const cell = screenToCell(
-      ev.clientX - rect.left,
-      ev.clientY - rect.top,
-      cameraRef.current,
-      battleState.setup.dimensions
-    );
+    const cell = pickCellAt(ev.clientX - rect.left, ev.clientY - rect.top);
     setHoveredCell((prev) => (prev?.x === cell?.x && prev?.y === cell?.y ? prev : cell));
   };
 
@@ -1103,12 +1190,7 @@ export function TacticalBattleView({
       const canvas = canvasRef.current;
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      const cell = screenToCell(
-        ev.clientX - rect.left,
-        ev.clientY - rect.top,
-        cameraRef.current,
-        battleState.setup.dimensions
-      );
+      const cell = pickCellAt(ev.clientX - rect.left, ev.clientY - rect.top);
       if (cell) handleCellClick(cell);
     }
   };
@@ -1119,6 +1201,7 @@ export function TacticalBattleView({
       dragRef.current = {
         active: true,
         button: 0,
+        rotateMode: false,
         startX: t.clientX,
         startY: t.clientY,
         lastX: t.clientX,
@@ -1148,16 +1231,22 @@ export function TacticalBattleView({
       const midY = (a.clientY + b.clientY) / 2;
       const ratio = dist / Math.max(10, pinchRef.current.dist);
       pinchRef.current = { dist, midX, midY };
-      setCamera((prev) =>
-        zoomCameraAt(
-          prev,
-          prev.zoom * ratio,
-          midX - rect.left,
-          midY - rect.top,
-          battleState.setup.dimensions,
-          viewport
-        )
-      );
+      if (boardViewMode === '25d') {
+        setCamera25d((prev) =>
+          zoomCamera25DAt(prev, prev.zoom * ratio, midX - rect.left, midY - rect.top, viewport)
+        );
+      } else {
+        setCamera((prev) =>
+          zoomCameraAt(
+            prev,
+            prev.zoom * ratio,
+            midX - rect.left,
+            midY - rect.top,
+            battleState.setup.dimensions,
+            viewport
+          )
+        );
+      }
       return;
     }
     if (ev.touches.length === 1 && dragRef.current.active) {
@@ -1168,7 +1257,11 @@ export function TacticalBattleView({
       dragRef.current.lastY = t.clientY;
       if (Math.hypot(t.clientX - dragRef.current.startX, t.clientY - dragRef.current.startY) > 8) {
         dragRef.current.moved = true;
-        setCamera((prev) => panCamera(prev, dx, dy, battleState.setup.dimensions, viewport));
+        if (boardViewMode === '25d') {
+          setCamera25d((prev) => panCamera25D(prev, dx, dy, viewport));
+        } else {
+          setCamera((prev) => panCamera(prev, dx, dy, battleState.setup.dimensions, viewport));
+        }
       }
     }
   };
@@ -1178,11 +1271,9 @@ export function TacticalBattleView({
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const cell = screenToCell(
+        const cell = pickCellAt(
           dragRef.current.lastX - rect.left,
-          dragRef.current.lastY - rect.top,
-          cameraRef.current,
-          battleState.setup.dimensions
+          dragRef.current.lastY - rect.top
         );
         if (cell) handleCellClick(cell);
       }
@@ -1397,45 +1488,128 @@ export function TacticalBattleView({
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {/* 2.5D 高清圖 ↔ 2D 戰術圖即時切換 */}
+              <div
+                className="inline-flex rounded-md border border-slate-700/90 bg-slate-950/80 p-0.5"
+                role="group"
+                aria-label="戰場渲染模式切換"
+              >
+                <button
+                  id="view-mode-25d"
+                  type="button"
+                  onClick={() => handleSetBoardViewMode('25d')}
+                  className={`rounded px-2 py-0.5 text-[11px] font-semibold transition ${
+                    boardViewMode === '25d'
+                      ? 'bg-amber-500/25 text-amber-200'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  2.5D 高清
+                </button>
+                <button
+                  id="view-mode-2d"
+                  type="button"
+                  onClick={() => handleSetBoardViewMode('2d')}
+                  className={`rounded px-2 py-0.5 text-[11px] font-semibold transition ${
+                    boardViewMode === '2d'
+                      ? 'bg-sky-500/25 text-sky-200'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  2D 戰術
+                </button>
+              </div>
+
+              {boardViewMode === '25d' && (
+                <>
+                  <button
+                    id="rotate-left-btn"
+                    type="button"
+                    onClick={() =>
+                      setCamera25d((prev) => rotateCamera25D(prev, -Math.PI / 4, viewport))
+                    }
+                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200 hover:border-amber-400/60"
+                    title="向左旋轉 45°（快捷鍵 Q）"
+                  >
+                    ↺
+                  </button>
+                  <button
+                    id="rotate-right-btn"
+                    type="button"
+                    onClick={() =>
+                      setCamera25d((prev) => rotateCamera25D(prev, Math.PI / 4, viewport))
+                    }
+                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200 hover:border-amber-400/60"
+                    title="向右旋轉 45°（快捷鍵 E）"
+                  >
+                    ↻
+                  </button>
+                </>
+              )}
+
               <button
                 id="zoom-out-btn"
                 type="button"
-                onClick={() =>
-                  setCamera((prev) =>
-                    zoomCameraAt(
-                      prev,
-                      prev.zoom / 1.18,
-                      viewport.width / 2,
-                      viewport.height / 2,
-                      battleState.setup.dimensions,
-                      viewport
-                    )
-                  )
-                }
+                onClick={() => {
+                  if (boardViewMode === '25d') {
+                    setCamera25d((prev) =>
+                      zoomCamera25DAt(
+                        prev,
+                        prev.zoom / 1.18,
+                        viewport.width / 2,
+                        viewport.height / 2,
+                        viewport
+                      )
+                    );
+                  } else {
+                    setCamera((prev) =>
+                      zoomCameraAt(
+                        prev,
+                        prev.zoom / 1.18,
+                        viewport.width / 2,
+                        viewport.height / 2,
+                        battleState.setup.dimensions,
+                        viewport
+                      )
+                    );
+                  }
+                }}
                 className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200 hover:border-slate-500"
                 title="縮小"
               >
                 −
               </button>
-              <span className="w-12 text-center font-mono text-slate-300">
-                {Math.round(camera.zoom * 100)}%
+              <span className="w-11 text-center font-mono text-slate-300">
+                {Math.round((boardViewMode === '25d' ? camera25d.zoom : camera.zoom) * 100)}%
               </span>
               <button
                 id="zoom-in-btn"
                 type="button"
-                onClick={() =>
-                  setCamera((prev) =>
-                    zoomCameraAt(
-                      prev,
-                      prev.zoom * 1.18,
-                      viewport.width / 2,
-                      viewport.height / 2,
-                      battleState.setup.dimensions,
-                      viewport
-                    )
-                  )
-                }
+                onClick={() => {
+                  if (boardViewMode === '25d') {
+                    setCamera25d((prev) =>
+                      zoomCamera25DAt(
+                        prev,
+                        prev.zoom * 1.18,
+                        viewport.width / 2,
+                        viewport.height / 2,
+                        viewport
+                      )
+                    );
+                  } else {
+                    setCamera((prev) =>
+                      zoomCameraAt(
+                        prev,
+                        prev.zoom * 1.18,
+                        viewport.width / 2,
+                        viewport.height / 2,
+                        battleState.setup.dimensions,
+                        viewport
+                      )
+                    );
+                  }
+                }}
                 className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200 hover:border-slate-500"
                 title="放大"
               >
@@ -1473,6 +1647,7 @@ export function TacticalBattleView({
           >
             <canvas
               id="tactical-board-2d"
+              data-view-mode={boardViewMode}
               ref={canvasRef}
               onContextMenu={(e) => e.preventDefault()}
               onMouseDown={handleMouseDown}
@@ -1491,8 +1666,10 @@ export function TacticalBattleView({
               }`}
             />
 
-            <div className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-md border border-slate-700/70 bg-slate-950/85 px-2.5 py-1 text-[11px] text-slate-300">
-              右鍵拖曳移動棋盤 · 滾輪縮放 · R 重置
+            <div className="pointer-events-none absolute right-2.5 bottom-2.5 hidden rounded-md border border-slate-700/70 bg-slate-950/85 px-2.5 py-1 text-[11px] text-slate-300 sm:block">
+              {boardViewMode === '25d'
+                ? '右鍵拖曳平移 · Shift+右鍵或 Q/E 旋轉 · 滾輪縮放 · R 重置'
+                : '右鍵拖曳移動棋盤 · 滾輪縮放 · R 重置'}
             </div>
 
             {privacyGateSide && battleState.phase === 'battle' && (

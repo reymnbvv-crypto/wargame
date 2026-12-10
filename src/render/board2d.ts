@@ -20,7 +20,7 @@ import { UNIT_DEFS } from '../data/index.ts';
 
 export const BASE_TILE_PX = 52;
 export const BOARD_MARGIN_PX = 34;
-export const CAMERA_MIN_ZOOM = 0.55;
+export const CAMERA_MIN_ZOOM = 0.3;
 export const CAMERA_MAX_ZOOM = 2.8;
 
 export interface Board2DCamera {

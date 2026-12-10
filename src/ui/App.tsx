@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { CampaignState } from '../contracts/index.ts';
 import { DEFAULT_CAMPAIGN_SCENARIO } from '../data/index.ts';
 import { campaignEngine } from '../core/campaign/index.ts';
+import { hd25dAssets } from '../render/board25dAssets.ts';
 import { sharedAiClient } from '../workers/aiClient.ts';
 import {
   getSavedCampaignSummary,
@@ -22,6 +23,10 @@ export function App() {
   );
   const [activeCampaign, setActiveCampaign] = useState<CampaignState | null>(null);
   const [campaignSessionKey, setCampaignSessionKey] = useState(1);
+
+  useEffect(() => {
+    hd25dAssets.preload();
+  }, []);
 
   const refreshSavedSummary = useCallback(() => {
     setSavedSummary(getSavedCampaignSummary());
