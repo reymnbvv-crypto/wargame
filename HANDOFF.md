@@ -1,7 +1,7 @@
 # HANDOFF — 跨 Agent 任務交接單
 
 - **任務名稱**：Phase 3 — 網狀大地圖大戰略無頭核心引擎（`src/core/campaign/`）與真實整合測試
-- **狀態**：`TODO` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
+- **狀態**：`READY_FOR_REVIEW` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
 - **建議分支**：`backend/campaign-core`（或使用工具預設工作分支，嚴禁操作 `main`）
 - **允許修改範圍**：`src/core/campaign/**`、`tests/campaign/**`、`HANDOFF.md`（嚴禁修改 `src/contracts/**`、`src/data/**`、`src/core/tactical/**`、`src/ui/**`、`src/render/**`、`.github/**`、`package.json` 與部署設定）
 - **必讀既有檔案（Context Files）**：
@@ -93,28 +93,48 @@
 ## 3. 驗收標準與必測項目（禁止跳過或對核心機制假 Mock）
 
 請於 `tests/campaign/` 撰寫完整真實 Vitest 測試並確保 `npm run typecheck && npm test` 全數通過：
-- [ ] **劇本初始化與多勢力相容**：以 `DEFAULT_CAMPAIGN_SCENARIO` 建局並深層凍結檢查不可變性；驗證 12 據點、19 道路與 3 勢力正常運作，且額外測 4 勢力自訂小劇本無寫死雙勢力假設。
-- [ ] **宣戰隔日開攻嚴格狀態機**：Day 1 和平時派遣進攻敵據點被拒；Day 1 `declare_war` 後轉為 `'war_declared'` 且 **Day 1 當日仍拒絕進攻**；推進至 Day 2 後自動轉為 `'at_war'`，Day 2 方可合法派遣進攻並觸發攻城戰。
-- [ ] **立即內政（農莊／礦區／城鎮／關隘）**：驗證升級據點強化產金與滿級拒絕、改建醫療站／徵兵所／瞭望哨與超槽位／重複改建拒絕、無徵兵所據點招募被拒、有徵兵所據點立即扣款並加入駐軍、瞭望哨確實使 `getVisibleNodeIds` 擴大至 2 跳。
-- [ ] **同步行軍、多路合流、空城直佔、改道與道路野外遭遇戰**：
+- [x] **劇本初始化與多勢力相容**：以 `DEFAULT_CAMPAIGN_SCENARIO` 建局並深層凍結檢查不可變性；驗證 12 據點、19 道路與 3 勢力正常運作，且額外測 4 勢力自訂小劇本無寫死雙勢力假設。
+- [x] **宣戰隔日開攻嚴格狀態機**：Day 1 和平時派遣進攻敵據點被拒；Day 1 `declare_war` 後轉為 `'war_declared'` 且 **Day 1 當日仍拒絕進攻**；推進至 Day 2 後自動轉為 `'at_war'`，Day 2 方可合法派遣進攻並觸發攻城戰。
+- [x] **立即內政（農莊／礦區／城鎮／關隘）**：驗證升級據點強化產金與滿級拒絕、改建醫療站／徵兵所／瞭望哨與超槽位／重複改建拒絕、無徵兵所據點招募被拒、有徵兵所據點立即扣款並加入駐軍、瞭望哨確實使 `getVisibleNodeIds` 擴大至 2 跳。
+- [x] **同步行軍、多路合流、空城直佔、改道與道路野外遭遇戰**：
   - 多路友軍同日抵達敵方據點自動合流進同一 `PendingBattle`；
   - 攻打敵方 0 守軍據點直接無血佔領（不進 `resolving_battles`）；
   - 規劃階段 `cancel_or_reroute_march` 可取消歸隊或改道；
   - 敵我同日沿同一條 `RoadCorridor` 相向行軍觸發 `kind: 'road_encounter'`，採用該道路的野外地形模板（例如 `wilderness_river` 含水域）與寬度。
-- [ ] **戰前棄守撤退與包圍斷後**：有相鄰友方據點時 `canDefenderPreRetreat === true`，呼叫 `resolvePreBattleRetreat` 後守軍安全退至指定據點、攻方接管原據點；當四面無相鄰友方據點時 `canDefenderPreRetreat === false` 且拒絕棄守。
-- [ ] **戰術終局整合（永久死亡、殘血、滿回合敗方撤離、免費旗手折損扣金援）**：
+- [x] **戰前棄守撤退與包圍斷後**：有相鄰友方據點時 `canDefenderPreRetreat === true`，呼叫 `resolvePreBattleRetreat` 後守軍安全退至指定據點、攻方接管原據點；當四面無相鄰友方據點時 `canDefenderPreRetreat === false` 且拒絕棄守。
+- [x] **戰術終局整合（永久死亡、殘血、滿回合敗方撤離、免費旗手折損扣金援）**：
   - 串接真實 `tacticalEngine`（非假 Mock！）或真實 `TacticalBattleOutcome` 回寫 `applyBattleOutcome`：驗證陣亡棋子永久自名冊消失、殘血單位保留殘血、未上場待命者不損血、滿回合決算後敗方自動撤離且勝方剩餘軍隊成為新守軍、免費旗手陣亡確實拉低 `reputationScore` 並反映在隔日 `computeFundingPreview` 減額。
-- [ ] **醫療站回復與透明動態金援／孤立補給線**：
+- [x] **醫療站回復與透明動態金援／孤立補給線**：
   - 傷兵靜駐醫療站日終回復 `3 HP`（不超 `maxHp`），但當日有行軍或參戰的傷兵**不回復**；
   - 驗證自有產業變高時 `baseCrisisAid` 遞減、切斷首都連線時孤立據點產業減半、`at_war` 獲得戰時加給。
-- [ ] **序列化存檔健壯性**：完整戰役經 `serializeCampaign` → `deserializeCampaign` 100% 還原（含進行中訂單、外交狀態與日報），且壞 JSON 與錯誤 `schemaVersion` 穩定回傳 `{ ok: false }`。
+- [x] **序列化存檔健壯性**：完整戰役經 `serializeCampaign` → `deserializeCampaign` 100% 還原（含進行中訂單、外交狀態與日報），且壞 JSON 與錯誤 `schemaVersion` 穩定回傳 `{ ok: false }`。
 
 ---
 ## 4. 實作回報（由角色 B 完工或卡關時填寫）
-- **變更檔案清單**：
-- **新增環境變數（須同步更新 `.env.example`）**：無
-- **測試執行指令與原始結果摘要**：
-- **規格偏離／卡關說明／需前端配合事項**：
+
+### 變更檔案
+
+- `src/core/campaign/index.ts` 匯出 `campaignEngine` 與契約的 11 個具名方法。`state.ts`、`planning.ts`、`marches.ts`、`battles.ts`、`economy.ts`、`save.ts` 分別處理戰役狀態、規劃、同步行軍、戰術回寫、日終財務與存檔。
+- `tests/campaign/fixtures.ts` 建立可重播的小型劇本並呼叫真實戰棋引擎。`planning.test.ts`、`marches.test.ts`、`battles.test.ts`、`economy-save.test.ts` 涵蓋上述八組驗收。
+- `HANDOFF.md` 已更新狀態與驗收紀錄。環境沿用既有套件與設定，新增環境變數為零。
+
+### 實際驗證
+
+| 指令 | 終端機結果 |
+| --- | --- |
+| `npm run typecheck` | `tsc --noEmit`，結束碼 `0` |
+| `npm test -- tests/campaign/` | `Test Files 4 passed (4)`，`Tests 42 passed (42)` |
+| `npm test` | `Test Files 12 passed (12)`，`Tests 124 passed (124)` |
+| `npm run build` | `37 modules transformed`，`built in 176ms`，產出 `dist/index.html` |
+
+實戰回寫測試從戰役生成的棋盤正式布陣，走完移動、攻擊與 120 回合結算，再核對傷兵 HP、永久陣亡、未上場名冊、旗手折損及次日金援。另外以「邊境裂隙」種子 0～11 各驗證 16 個行軍日，共處理 1,383 筆命令、398 場接戰與 1,985 次 JSON 存讀，逐次比對重新序列化的內容均相同。
+
+### 前端銜接與同日判定
+
+- `advanceDayMarches` 進入 `resolving_battles` 時，使用待決戰鬥的 `battleSetup` 開戰，將真實結算連同該戰 `id` 交給 `applyBattleOutcome`。每次結算後讀取新狀態的戰鬥清單與可撤退據點。
+- 自動存檔與匯入分別使用 `serializeCampaign`、`deserializeCampaign`。當日活動會隨存檔保留，讓讀檔後的醫療、收支與同日接戰順序一致。
+- 同方多路合流以 ID 排序最前的出發據點作為契約中的共同退路。不同勢力同日攻同一城時依勢力 ID 逐場結算，後到者依新的城主與外交狀態決定是否接戰。
+- 首選退路失守後，優先返回己方首都，其次選仍持有且 ID 排序最前的據點。戰利品依敵方實際上場的名冊數計算。玩家滅亡且多個主要對手仍存時，優先判給持有玩家首都的主要對手。
 
 ---
 ## 5. 審查與返工意見（Review Feedback，由角色 A 退件時追加）
