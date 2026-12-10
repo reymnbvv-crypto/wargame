@@ -2,15 +2,59 @@
 
 :root {
   color-scheme: dark;
+  --surface-0: #0a0f16;
+  --surface-1: #111823;
+  --surface-2: #182231;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-warm: rgba(212, 162, 89, 0.35);
+  --accent-bronze: #d4a259;
+  --accent-bronze-soft: rgba(212, 162, 89, 0.14);
 }
 
 html {
   scrollbar-gutter: stable;
+  background-color: var(--surface-0);
 }
 
 body {
   margin: 0;
+  background:
+    radial-gradient(1200px 640px at 18% -10%, rgba(212, 162, 89, 0.08), transparent 60%),
+    radial-gradient(900px 520px at 90% 105%, rgba(56, 189, 248, 0.06), transparent 60%),
+    var(--surface-0);
+  color: #e6edf6;
   font-family:
     'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', ui-sans-serif, system-ui, -apple-system,
     sans-serif;
+}
+
+.command-panel {
+  background: linear-gradient(180deg, rgba(21, 30, 43, 0.94), rgba(14, 21, 31, 0.96));
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 12px 28px rgba(0, 0, 0, 0.36);
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 162, 89, 0.52);
 }
