@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleSide, TacticalBattleState } from '../../src/contracts/index.ts';
 import { tacticalEngine as e } from '../../src/core/tactical/index.ts';
-import { battle, p, troop, unit, value, type ScenarioOptions } from './fixtures.ts';
+import { battle, flag, p, troop, unit, value, type ScenarioOptions } from './fixtures.ts';
 
 describe('共享視野及 DDA', () => {
   function vision(terrain: ScenarioOptions['terrain']) {
@@ -78,6 +78,9 @@ describe('雙向迷霧事件', () => {
     const view = e.createFogObservation(scout.state, 'defender');
     expect(view.vision.detectedEnemyIds).toContain(bow.id);
     expect(view.recentEvents[0]).toMatchObject(hidden);
+    const legacy: TacticalBattleState = JSON.parse(JSON.stringify(scout.state,
+      (key, field) => key === 'witnessedEvents' ? undefined : field));
+    expect(e.createFogObservation(legacy, 'defender').recentEvents).toEqual(view.recentEvents);
   });
 
   it('敵軍從迷霧進入可見格，觀測不會帶出上一格的敵軍座標', () => {
@@ -90,5 +93,59 @@ describe('雙向迷霧事件', () => {
     expect(result.omniscientEvents).toHaveLength(1);
     expect(result.eventsBySide.defender).toEqual([]);
     expect(e.createFogObservation(result.state, 'defender').recentEvents).toEqual([]);
+  });
+});
+
+describe('目擊事件的戰報', () => {
+  it('看見常規單位陣亡後，攻方戰報保留致命一擊', () => {
+    const state = battle([troop('bow', 'archer', 3, 4)], [troop('guard', 'spear', 5, 4, 1)]);
+    const unitId = unit(state, 'bow').id, targetId = unit(state, 'guard').id;
+    const kill = value(e.applyAction(state, { type: 'stand_attack', unitId, targetId }));
+    expect(kill.eventsBySide.attacker).toMatchObject([{ kind: 'combat', attackerId: unitId, targetId, targetDefeated: true }]);
+    const view = e.createFogObservation(kill.state, 'attacker');
+    expect(view.vision.detectedEnemyIds).not.toContain(targetId);
+    expect(view.recentEvents).toEqual(kill.eventsBySide.attacker);
+  });
+
+  it('看見免費旗手陣亡後，先前命中、最後一擊與倒旗事件仍依序保留', () => {
+    const state = battle([troop('bow', 'archer', 4, 4)], [troop('guard', 'spear', 8, 7)], {
+      defenderFlags: [p(4, 1)], terrain: [[4, 4, 'hill'], [4, 1, 'water']]
+    });
+    const targetId = flag(state, 'defender').id;
+    const shot = { type: 'stand_attack', unitId: unit(state, 'bow').id, targetId } as const;
+    const first = value(e.applyAction(state, shot));
+    const skip = value(e.applyAction(first.state, { type: 'skip' }));
+    const kill = value(e.applyAction(skip.state, shot));
+    expect(kill.eventsBySide.attacker).toMatchObject([
+      { kind: 'combat', targetId, targetDefeated: true },
+      { kind: 'flag_fallen', unitId: targetId, at: p(4, 1) }
+    ]);
+    const view = e.createFogObservation(kill.state, 'attacker');
+    expect(view.vision.detectedEnemyIds).not.toContain(targetId);
+    expect(view.recentEvents).toEqual([...first.eventsBySide.attacker, ...skip.eventsBySide.attacker, ...kill.eventsBySide.attacker]);
+  });
+
+  it('守方目擊敵軍撤出部署區後，戰報保留撤離位置', () => {
+    const state = battle([troop('runner', 'spear', 4, 4)], [troop('guard', 'spear', 6, 4)]);
+    const unitId = unit(state, 'runner').id;
+    const retreat = value(e.applyAction(state, { type: 'retreat', unitId }));
+    expect(retreat.eventsBySide.defender).toEqual([{ kind: 'unit_retreated', unitId, side: 'attacker', from: p(4, 4) }]);
+    const view = e.createFogObservation(retreat.state, 'defender');
+    expect(view.vision.detectedEnemyIds).not.toContain(unitId);
+    expect(view.recentEvents).toEqual(retreat.eventsBySide.defender);
+  });
+
+  it('攻方在交戰後退入迷霧，守方仍記得當時的攻方與位置', () => {
+    const state = battle([troop('rider', 'cavalry', 4, 4)], [troop('guard', 'spear', 5, 4)]);
+    const unitId = unit(state, 'rider').id, targetId = unit(state, 'guard').id;
+    const hit = value(e.applyAction(state, { type: 'stand_attack', unitId, targetId }));
+    expect(hit.eventsBySide.defender).toMatchObject([{ kind: 'combat', attackerId: unitId, attackerPos: p(4, 4), targetId }]);
+    const skip = value(e.applyAction(hit.state, { type: 'skip' }));
+    const away = value(e.applyAction(skip.state, { type: 'move', unitId, path: [p(4, 4), p(3, 4), p(2, 4), p(1, 4)] }));
+    expect(away.eventsBySide.defender).toEqual([]);
+    const loaded: TacticalBattleState = JSON.parse(JSON.stringify(away.state));
+    const view = e.createFogObservation(loaded, 'defender');
+    expect(view.vision.detectedEnemyIds).not.toContain(unitId);
+    expect(view.recentEvents).toEqual([...hit.eventsBySide.defender, ...skip.eventsBySide.defender]);
   });
 });

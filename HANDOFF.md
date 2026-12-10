@@ -1,7 +1,7 @@
 # HANDOFF — 跨 Agent 任務交接單
 
 - **任務名稱**：Phase 2 — 戰術層無頭核心引擎（`src/core/tactical/`）與真實離線測試
-- **狀態**：`CHANGES_REQUESTED` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
+- **狀態**：`READY_FOR_REVIEW` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
 - **建議分支**：`backend/tactical-core`（或使用工具預設工作分支，嚴禁操作 `main`）
 - **允許修改範圍**：`src/core/tactical/**`、`src/core/rng.ts`、`tests/tactical/**`、`HANDOFF.md`（嚴禁修改 `src/contracts/**`、`src/data/**`、`src/ui/**`、`src/render/**`、`.github/**`、`package.json` 與部署設定）
 - **必讀既有檔案（Context Files）**：
@@ -110,7 +110,7 @@
 | `tests/tactical/` 下的 `deployment`、`vision`、`movement`、`combat`、`outcome`、`replay` 六個 `.test.ts` 檔 | 規則驗收、雙向迷霧測試，以及凍結狀態後的整局重播 |
 | `HANDOFF.md` | 驗收勾選與本次回報 |
 
-**驗證結果**
+**首次交付驗證結果**
 
 | 指令 | 終端機結果摘要 |
 | --- | --- |
@@ -123,6 +123,17 @@
 
 - 由 `src/core/tactical/index.ts` 取得 `tacticalEngine` 或各具名函式。`computeReachable` 的鍵為 `"x,y"`，每條 `path` 含起點與終點，可直接交給 `applyAction`。
 - 玩家與 AI 使用 `createFogObservation(state, side)`，播放當手動畫時使用 `eventsBySide[side]`。存讀檔保留完整引擎狀態，就能保留各方在事件發生時的視野紀錄。
+
+### Round 1 返工回報
+
+`src/core/tactical/vision.ts` 的 `recentEvents` 現在直接複製該方在事件發生時看見的紀錄。敵軍陣亡、撤離或離開視野後，戰報仍保留當時看見的單位與位置。暗箭在讀檔及日後探明射手位置後仍會隱去射手身分與座標。
+
+`tests/tactical/vision.test.ts` 新增四個實際對局案例，涵蓋常規單位陣亡、免費旗手倒下、目擊敵軍撤離，以及騎兵交戰後退入迷霧。既有暗箭測試也驗證了舊快照缺少雙方目擊紀錄時的遮蔽行為。
+
+| 驗證 | 終端機結果摘要 |
+| --- | --- |
+| 修正前執行 `npm test -- tests/tactical/vision.test.ts` | `Tests  4 failed \| 7 passed (11)`，四個新案例皆重現戰報遺失或改寫。 |
+| 修正後執行 `npm run typecheck && npm test && npm run build` | `tsc --noEmit` 通過。Vitest 輸出 `Test Files  7 passed (7)`、`Tests  76 passed (76)`。Vite 輸出 `✓ 27 modules transformed.`、`✓ built in 417ms`。 |
 
 ---
 ## 5. 審查與返工意見（Review Feedback，由角色 A 退件時追加）

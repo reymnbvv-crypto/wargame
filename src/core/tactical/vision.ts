@@ -94,14 +94,14 @@ type SideEvents = Record<BattleSide, FogSafeBattleEvent[]>;
 // 事件當時的可見欄位隨權威狀態一起序列化，日後的視野不能反向揭露先前的暗箭。
 type LoggedState = TacticalBattleState & { readonly witnessedEvents?: Readonly<SideEvents> };
 
-function witness(state: TacticalBattleState, side: BattleSide, vision: VisionData, live: boolean): Witness {
+function witness(state: TacticalBattleState, side: BattleSide, vision: VisionData): Witness {
   const detected = new Set(vision.detectedEnemyIds);
   const units = new Map(state.units.map(u => [u.id, u]));
   return (id, at) => {
     const u = units.get(id);
     if (!u) return false;
     if (u.side === side) return true;
-    return detected.has(id) && (!at || (live ? sameCell(u, at) : scanned(state.setup.map, vision, at)));
+    return detected.has(id) && (!at || sameCell(u, at));
   };
 }
 
@@ -146,8 +146,8 @@ export function recordEvents(
 ): TacticalBattleState {
   const witnessedEvents: SideEvents = { attacker: [], defender: [] };
   for (const side of sides) {
-    const from = witness(before, side, computeVision(before, side), true);
-    const to = witness(after, side, computeVision(after, side), true);
+    const from = witness(before, side, computeVision(before, side));
+    const to = witness(after, side, computeVision(after, side));
     const seen = filtered(events, (id, at) => from(id, at) || to(id, at));
     emitted[side].push(...seen);
     witnessedEvents[side] = [...history(before, side), ...seen];
@@ -170,6 +170,6 @@ export function createFogObservation(state: TacticalBattleState, side: BattleSid
     ownRetreatedCount: state.units.filter(u => u.side === side && !u.isFreeFlag && u.retreated).length,
     ownReserveCount: poolFor(setup, side).length - state.selectedRosterIds[side].length,
     pendingPostMove: state.activeSide === side ? state.pendingPostMove : null,
-    recentEvents: filtered(history(state, side), witness(state, side, vision, false))
+    recentEvents: [...history(state, side)]
   };
 }
