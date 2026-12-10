@@ -173,21 +173,25 @@
 
 ## 7. 本專案專屬設定
 
-- **專案名稱與類型**：迷霧陣線（Tactical Fog Chess）— 戰爭迷霧回合制戰術戰棋網頁遊戲（重構中：由舊版固定 10×10 中心對稱競技棋，演進為支援可變地圖尺寸、非對稱關卡、新地形元素〔如水域〕、偏劇情闖關與多情況通用 AI 的現代前端網頁遊戲）。
-- **技術棧與執行方式**：目前處於**重構過渡期**。現行儲存庫基線仍為舊版純靜態 HTML / CSS / Vanilla JS（本地預覽：`python3 -m http.server 8080`）；重構目標為現代前端工具鏈，具體框架、建置工具與啟動指令待架構規劃定案後回填本節。
-- **部署模式與執行期限制**：目前透過 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 以 GitHub Actions 部署至 GitHub Pages 純靜態網站（僅於 `main` 分支 push 觸發）。未來切換現代前端後若維持靜態託管，須確保建置產物相容子路徑部署；若導入後端服務則同步更新部署與環境設定。
-- **環境初始化指令（Codex Setup）**：目前無額外相依套件安裝（沙盒僅需 Node.js ≥ 18）。導入現代前端與 npm 套件後，由角色 A 於派單前建立依賴鎖定檔（如 `package-lock.json`）與必要之 `scripts/codex-setup.sh`，並回填本欄指令。
-- **離線測試策略**：核心規則引擎與 AI 邏輯維持無頭（Headless）純邏輯架構，直接於 Node.js 離線執行單元測試、AI 合規審計與模擬對戰（不依賴瀏覽器 DOM 或外部線上服務）；視野／迷霧隔離、地形尋路、戰鬥公式與關卡勝利判定不可用假 Mock 繞過。
+- **專案名稱與類型**：迷霧陣線（Tactical Fog Chess v2）— 戰爭迷霧雙層「網狀大戰略佔地 × 回合制戰術戰棋」純靜態網頁遊戲（無劇情沙盒，支援可變 `10×10`～`20×20` 矩形非對稱戰場、水域地形、戰場寬度布陣、免費自帶旗手撤退樞紐、永久死亡與多檔通用型 AI）。
+- **技術棧與執行方式**：
+  - 前端與工具鏈：`Vite 8 + TypeScript 5.8 + React 19 + Tailwind CSS v4 + Zustand + Vitest 5`。
+  - 本地開發預覽：`npm run dev`（或建置後 `npm run preview`）；戰役存檔採瀏覽器 `localStorage` 每日自動存檔與 JSON 匯出／匯入。
+- **部署模式與執行期限制**：透過 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 由 GitHub Actions 部署至 GitHub Pages 純靜態網站（僅於 `main` 分支 push 觸發，執行 `npm ci → typecheck → test → build` 後上傳 `dist/`）；`vite.config.ts` 設定 `base: './'` 相容子路徑部署，無伺服器執行期。
+- **環境初始化指令（Codex Setup）**：`bash scripts/codex-setup.sh`（執行 `npm ci`，依 `package-lock.json` 預裝所有套件供斷網沙盒離線開發與測試）。
+- **離線測試策略**：`src/core/**` 與 `src/ai/**` 維持無頭（Headless）純邏輯架構，透過 `Vitest`（`environment: 'node'`）直接於 Node.js 離線執行單元測試、雙向迷霧零作弊審計與無頭模擬對戰；視野／迷霧隔離、地形與水域尋路、戰鬥公式、旗手撤退與大地圖經濟／外交規則皆不可用假 Mock 繞過。
 - **常用驗證與執行指令**：
-  - 過渡期現行舊版驗證：`node tools/verify-ai.mjs`、`node tools/arena.mjs`
-  - 待現代前端與新架構落地後，於此替換並補齊正式之 `test`、`lint`、`build` 指令。
-- **介面與語言規範**：所有介面文字、劇情文案、戰報、程式碼註解與專案文件一律使用**繁體中文（台灣用語）**；修改玩家可見規則或介面時須同步更新 `README.md`，修改核心／AI 介面契約時須同步更新對應契約文件（契約文件由角色 A 管理、角色 B 唯讀）。
+  - 型別檢查：`npm run typecheck`
+  - 離線測試：`npm test`（開發監看：`npm run test:watch`）
+  - 完整建置：`npm run build`
+  - 本地預覽：`npm run dev`
+- **介面與語言規範**：所有介面文字、戰報、程式碼註解與專案文件一律使用**繁體中文（台灣用語）**；修改玩家可見規則或操作時須同步更新 `README.md`，修改共用介面契約時須同步更新 `src/contracts/**`（契約檔由角色 A 管理、角色 B 唯讀）。
 - **專案特定限制**：
   - **雙 Agent 目錄權責邊界**：
-    - **角色 A（主控／前端／審查）**：前端 UI、渲染與素材（現行 `index.html`、`render/`、`assets/` 與未來前端模組）、共用介面契約（現行 `AI_PROTOCOL.md` 與未來型別／契約檔）、`.github/**`、部署與依賴設定、`PROGRESS.md`、`HANDOFF.md`、`README.md`。
-    - **角色 B（核心邏輯執行者）**：依 `HANDOFF.md` 指定範圍負責無頭核心邏輯（現行 `core/`、`tools/`，及明確派單時的 `ai/` 或未來 `backend/`）與對應真實測試。
-  - **核心無頭解耦與模組化 AI**：`core/` 與 `ai/` 嚴禁依賴 DOM 或瀏覽器專屬 API；`core/` 維持單向邊界、不反向依賴 `ai/`（不夾帶 AI 估值或策略啟發式）。已取消舊版「單檔自包含／禁止 `ai/shared/`／網頁動態匯入 `.js`」限制，`ai/` 可採標準模組化共用工具與型別。
-  - **迷霧隔離原則（零作弊）**：AI 決策層僅能透過迷霧邊界接收該陣營合法可見視野，禁止偷讀真實全盤；前端渲染、戰鬥預測與特效亦不得洩漏未探明區域的隱藏敵軍資訊。若導入劇情伏兵或劇本事件，由關卡劇本／引擎層觸發，不以 AI 偷窺全圖實現。
-  - **資料驅動設計**：地圖尺寸與配置、地形規則（如平地／高地／樹林／水域）、兵種數值、關卡目標與劇情腳本抽離為結構化資料檔，避免寫死於核心邏輯。
-  - **舊版規則與不變量解鎖備註**：舊版 10×10 中心對稱不變量、舊五階 AI bit-for-bit 鎖定、Blob Worker 手寫序列化隔離、`.tfc-replay.json` v1 相容與 `file://` 直開限制均已於重構轉型時解鎖（歷史實證基準與測試方法歸檔於 [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md)）。
-  - **過渡期部署地雷**：在 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 尚未改為現代前端建置流程前，仍嚴禁將部署產物 `ai/manifest.json` 提交回 `main`。
+    - **角色 A（主控／前端／審查）**：`src/contracts/**`（鎖定契約）、`src/data/**`（靜態資料結構）、`src/ui/**`、`src/render/**`、`src/workers/**`、`public/**`、`index.html`、`vite.config.ts`、`tsconfig.json`、`package.json`、`package-lock.json`、`scripts/codex-setup.sh`、`.github/**`、`PROGRESS.md`、`HANDOFF.md`、`README.md`。
+    - **角色 B（核心邏輯執行者）**：依 `HANDOFF.md` 指定範圍負責無頭核心邏輯（`src/core/**`、`src/ai/**`）、真實測試（`tests/**`）與派單時指定之 CLI 評測工具（`tools/**`）。
+  - **核心無頭解耦與模組化 AI**：`src/core/**` 與 `src/ai/**` 嚴禁依賴 DOM 或瀏覽器專屬 API；`src/core/**` 維持單向邊界、不反向依賴 `src/ai/**`（不夾帶 AI 估值或策略啟發式）；`src/ai/**` 採標準模組化架構，可透過 `src/ai/shared/` 共用工具與型別。
+  - **迷霧隔離原則（零作弊）**：戰術 AI 決策層僅能透過 `FogObservation`（`src/contracts/tactical.ts`）接收該陣營合法可見視野，嚴禁偷讀權威 `TacticalBattleState`；前端渲染、戰鬥預測與事件特效亦不得洩漏未探明區域的隱藏敵軍資訊。
+  - **資料驅動設計**：兵種數值、地形規則（含水域）、據點／改建設施參數、經濟金援係數、勢力人才權重與網狀劇本地圖皆由 `src/data/**` 驅動，避免寫死於核心引擎。
+  - **舊版不變量解鎖與歸檔**：舊版 10×10 中心對稱、舊五階 AI 鎖定、單檔熱插拔／零 `ai/shared/`、Blob Worker 序列化、v1 回放相容與 `file://` 直開均已解鎖；歷史實證基準與評測方法歸檔於 [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md)。
+

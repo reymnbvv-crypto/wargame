@@ -87,7 +87,7 @@
 - **大地圖視覺**：可縮放平移的**網狀 SVG 地圖** ＋ React 互動面板（據點檢視／升級改建／派遣挑兵／金援日報／外交宣戰／戰前簡報）。
 - **戰術戰場渲染（採兩階段路線 1）**：
   - **第一階段（優先跑通全部新玩法）**：全新 **Canvas 2D 戰術圖**，支援 `10×10`～`20×20` 任意矩形地圖、水域／高地／樹林／部署區／旗手撤退標記／迷霧／戰鬥預測小窗，並內建**右鍵拖曳平移棋盤與滾輪（游標中心）縮放棋盤**（搭配手機單指拖曳／雙指縮放與重置鏡頭）。
-  - **第二階段（Phase 5 視覺升級）**：將舊版 2.5D 高清微縮沙盤移植為 TypeScript 動態矩形＋水域版本，沿用既有 26 張本地 PNG（[`assets/hd25d/`](./assets/hd25d/)），恢復 2D 戰略圖 ↔ 2.5D 高清圖即時切換。
+  - **第二階段（Phase 5 視覺升級）**：將舊版 2.5D 高清微縮沙盤移植為 TypeScript 動態矩形＋水域版本，沿用既有 26 張本地 PNG（[`public/assets/hd25d/`](./public/assets/hd25d/)），恢復 2D 戰略圖 ↔ 2.5D 高清圖即時切換。
 - **非同步推演**：透過 Vite 原生 ES Module Web Worker 執行高階戰術 AI，確保推演過程 UI 流暢不凍結。
 - **環境與部署**：
   - 維護 `package-lock.json` 與 `scripts/codex-setup.sh`（執行 `npm ci`），供角色 B 於 Codex 斷網沙盒開工前自動預裝。
@@ -137,10 +137,10 @@ wargame/
 ## 五、分階段交付里程碑（Phase 1 ～ Phase 5）
 
 ### Phase 1｜現代前端骨架、CI/Setup 與介面契約鎖定（角色 A）
-- [ ] 初始化 `Vite + TypeScript + React + Tailwind CSS + Vitest` 專案骨架與 `package-lock.json`；遷移 `assets/hd25d/` 至 `public/assets/hd25d/`，清理舊版純靜態原始碼。
-- [ ] 建立 `scripts/codex-setup.sh`、更新 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 為現代前端建置部署流程，並回填 [`AGENTS.md`](./AGENTS.md) 第 7 節正式技術棧與 `typecheck / test / build` 指令。
-- [ ] 完成第一版唯讀契約 `src/contracts/{common,tactical,campaign,ai}.ts` 與靜態資料層 `src/data/`（兵種表、地形表含水域、四種據點與設施表、預設第一張網狀戰役地圖與兩勢力＋中立點配置）。
-- [ ] 驗證 `npm run typecheck`、`npm test`、`npm run build` 全數通過後直推 `main`，並開立 Phase 2 的 `HANDOFF.md`。
+- [x] 初始化 `Vite + TypeScript + React + Tailwind CSS + Vitest` 專案骨架與 `package-lock.json`；遷移 `assets/hd25d/` 至 `public/assets/hd25d/`，清理舊版純靜態原始碼。
+- [x] 建立 `scripts/codex-setup.sh`、更新 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 為現代前端建置部署流程，並回填 [`AGENTS.md`](./AGENTS.md) 第 7 節正式技術棧與 `typecheck / test / build` 指令。
+- [x] 完成第一版唯讀契約 `src/contracts/{common,tactical,campaign,ai}.ts` 與靜態資料層 `src/data/`（兵種表、地形表含水域、四種據點與設施表、預設第一張網狀戰役地圖與兩勢力＋中立點配置）。
+- [x] 驗證 `npm run typecheck`、`npm test`、`npm run build` 全數通過後直推 `main`，並開立 Phase 2 的 `HANDOFF.md`。
 
 ### Phase 2｜戰術層無頭核心引擎與 2D 可縮放戰術試玩（角色 B → 角色 A）
 - [ ] **角色 B（`HANDOFF.md` 派單）**：實作 `src/core/tactical/`（`10×10`～`20×20` 矩形地圖、水域／高地／樹林地形規則、DDA 視野與迷霧防火牆、ZoC 與伏擊、戰場寬度選兵與部署區布陣、自帶旗手光環不疊加與部署區撤退判定、滿浮動回合上限決算）與真實 `tests/tactical/` 測試（含雙向迷霧隔離驗證）。

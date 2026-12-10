@@ -21,33 +21,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Assemble static site and generate ai/manifest.json (deployment artifact only)
-        run: |
-          mkdir -p _site/ai _site/core _site/render
-          cp index.html AI_PROTOCOL.md README.md _site/
-          cp core/*.js _site/core/
-          if compgen -G "render/*.js" > /dev/null; then
-            cp render/*.js _site/render/
-          fi
-          if [ -d assets/hd25d ]; then
-            mkdir -p _site/assets
-            cp -R assets/hd25d _site/assets/
-          fi
-          if compgen -G "ai/*.js" > /dev/null; then
-            cp ai/*.js _site/ai/
-          fi
-          node -e '
-            const fs = require("fs");
-            const files = fs.existsSync("_site/ai")
-              ? fs.readdirSync("_site/ai").filter(f => f.endsWith(".js")).sort()
-              : [];
-            fs.writeFileSync("_site/ai/manifest.json", JSON.stringify({ files }, null, 2) + "\n");
-          '
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run offline tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: "_site"
+          path: "dist"
 
   deploy:
     needs: build

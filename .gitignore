@@ -1,0 +1,17 @@
+# 依賴與建置產物
+node_modules/
+dist/
+.vite/
+coverage/
+
+# 環境變數與本機暫存
+.env
+.env.*
+!.env.example
+*.local
+
+# 作業系統與編輯器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
