@@ -1,7 +1,7 @@
 # HANDOFF — 跨 Agent 任務交接單
 
 - **任務名稱**：Phase 2 — 戰術層無頭核心引擎（`src/core/tactical/`）與真實離線測試
-- **狀態**：`READY_FOR_REVIEW` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
+- **狀態**：`CHANGES_REQUESTED` <!-- 可選值：IDLE | TODO | READY_FOR_REVIEW | CHANGES_REQUESTED | BLOCKED -->
 - **建議分支**：`backend/tactical-core`（或使用工具預設工作分支，嚴禁操作 `main`）
 - **允許修改範圍**：`src/core/tactical/**`、`src/core/rng.ts`、`tests/tactical/**`、`HANDOFF.md`（嚴禁修改 `src/contracts/**`、`src/data/**`、`src/ui/**`、`src/render/**`、`.github/**`、`package.json` 與部署設定）
 - **必讀既有檔案（Context Files）**：
@@ -126,4 +126,25 @@
 
 ---
 ## 5. 審查與返工意見（Review Feedback，由角色 A 退件時追加）
-<!-- 範例：### Round 1 — 列出具體檔案、行號與須修正項目 -->
+
+### Round 1 — 修正 `createFogObservation` 重複過濾已目擊歷史事件導致擊殺與撤離紀錄消失
+
+整體實作範圍嚴格遵守目錄邊界、型別契約吻合且現有 67 項戰術測試品質極佳，但實測發現 1 項影響前端戰報與後續 Phase 4 迷霧 AI 信念更新的實質缺陷，須定點修正：
+
+1. **問題位置：`src/core/tactical/vision.ts` 第 173 行（`createFogObservation`）**
+   - 現行寫法：
+     `recentEvents: filtered(history(state, side), witness(state, side, vision, false))`
+   - **根因**：`recordEvents` 在事件發生的當下已經以事件前後視野（`from || to`）嚴格完成防洩密過濾並保存於 `witnessedEvents[side]`；但 `createFogObservation` 又拿**當前最新回合**的 `vision`（僅含「目前仍存活且仍在場上」的 `detectedEnemyIds`）把整段 `history(state, side)` 再過濾一次。
+   - **實測複現結果**：
+     - 攻方在明視下擊殺守方免費旗手後：`eventsBySide.attacker` 正確回傳 `['combat', 'flag_fallen']`，但緊接著呼叫 `createFogObservation(kill.state, 'attacker').recentEvents` 卻只剩 `['skipped']`（`combat` 與 `flag_fallen` 因目標已陣亡不在 `detectedEnemyIds` 而被全數抹除）。
+     - 攻方在明視下擊殺守方常規單位後：`eventsBySide.attacker` 為 `['combat']`，但 `createFogObservation(kill2.state, 'attacker').recentEvents` 直接變成 `[]`。
+     - 同理，目擊敵方自部署區撤離（`unit_retreated`）或先前目擊的交戰／伏擊事件在敵軍後續脫離視野後，也會被錯誤洗掉或篡改歷史。
+   - **修正方向**：
+     - `history(state, side)` 於 `state.witnessedEvents` 存在時，已依事件發生當下視野嚴格脫敏（暗箭亦已永久遮蔽為 `attackerId: null, attackerPos: null`），於 `createFogObservation` 中應直接回傳 `[...history(state, side)]`（無須再以當前 `vision` 二次過濾）；且當 `state.witnessedEvents` 缺失（手造無事件視野紀錄的裸快照）時，`history` 的 fallback（僅保留涉及己方單位與 `skipped` 之事件）本身亦已保證不洩漏隱藏敵軍資訊。
+2. **補齊真實回歸測試（`tests/tactical/vision.test.ts`）**
+   - 驗證攻方在明視下擊殺守方常規單位後，`createFogObservation(afterKill, 'attacker').recentEvents` 保留該筆 `combat`（`targetDefeated: true`）事件。
+   - 驗證攻方在明視下擊殺守方免費旗手後，`createFogObservation(afterKill, 'attacker').recentEvents` 同時保留 `combat` 與 `flag_fallen` 事件。
+   - 驗證一方目擊敵軍從部署區撤離後，`createFogObservation(afterRetreat, observerSide).recentEvents` 保留 `unit_retreated` 事件；以及先前目擊的敵軍交戰事件在敵軍下一回合退入迷霧後，仍保留於 `recentEvents` 且不影響既有雙向迷霧篡改零作弊測試。
+3. **驗證與交付**
+   - 保留其餘所有正常邏輯不動，重跑 `npm run typecheck && npm test && npm run build` 全數通過後更新第 4 節實作回報、將狀態改回 `READY_FOR_REVIEW` 並推送 `backend/tactical-core`。
+
